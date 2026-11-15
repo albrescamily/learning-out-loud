@@ -500,7 +500,9 @@ code{font-family:var(--mono);font-size:.8em;font-weight:var(--w-medium);backgrou
    of the full container: everything — breadcrumb, meta, title, lead, a
    project's header, body, figures, pager — sits on one 52rem column (~80
    characters per line), centred in the container, so all of it shares the
-   same two edges. */
+   same two edges. The measure never exceeds the column itself: a table sized
+   to its content would otherwise grow up to 52rem on a phone and get clipped
+   instead of scrolling inside its frame. */
 .reading-page{--measure:52rem}
 .reading-page>.breadcrumb,
 .reading-page>.post-meta,
@@ -508,7 +510,7 @@ code{font-family:var(--mono);font-size:.8em;font-weight:var(--w-medium);backgrou
 .reading-page>.article-lead,
 .reading-page>.project-header,
 .reading-page>.pager,
-.reading-page .prose>*{max-width:var(--measure);margin-inline:auto}
+.reading-page .prose>*{max-width:min(var(--measure),100%);margin-inline:auto}
 .article-page.reading-page>h1{margin-top:var(--s2);margin-bottom:var(--s3)}
 .article-page.reading-page>h1,
 .reading-page .project-header h1{
@@ -545,6 +547,9 @@ code{font-family:var(--mono);font-size:.8em;font-weight:var(--w-medium);backgrou
   .reading-page .prose h2{font-size:21px;margin-top:2.75rem}
   .reading-page .prose h3{font-size:17px;margin-top:2rem}
   .prose figure img{max-width:100%}
+  /* Tighter cells, so a few short columns still fit a phone; a wider table
+     keeps scrolling inside its frame. */
+  .prose th,.prose td{min-width:5rem;padding:8px 10px}
 }
 
 /* Notes: kept at the original article typography/width — unaffected by the
