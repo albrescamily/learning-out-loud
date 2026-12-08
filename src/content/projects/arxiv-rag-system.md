@@ -204,6 +204,84 @@ We are handling the pagination loop for data ingestion
 
 [**Commit** d4c8a73d02f2c4b6e9182552d3871e1fd2cbc02e ](https://github.com/albrescamily/arxiv-rag/commit/d4c8a73d02f2c4b6e9182552d3871e1fd2cbc02e)
 
+# UPDATE 16-11-2026
+
+Let's start the embedding phase. 
+
+Since this project is a embedding-based retrieval, we need to define a chunking strategy to input the data inside the vector database and define the embedding model too. 
+
+The first question that arises is if I should keep the vector database in a different schema or if I should add a embedding column to my metadata table? 
+
+What should I embed? The tittle and the summary. 
+
+Should they be different columns ? Nop.
+
+I decided to separate the metadata and vector storage into two independent databases because they have different query ~~loads~~ patterns and resource requirements.
+
+```python
+uv run python -m arxiv_rag.db.embeddings.init_vector_db
+```
+
+The read path and the write path for each storage are different.
+
+I'm thinking of workload isolation due to the different between the query load each task has. The embedding-based retrieval is more computationally intensive than just transactional consulting like the metadata schema. 
+
+![](<../images/Pasted image 20261116150524.png>)
+
+This decision introduces a distributed data consistency challenge, an issue I also faced with the Semantic Image Search System: the dual-write and dual-delete problem. So, I need to guarantee eventually consistency between the databases
+
+I need to ensure that the operations are propagated reliably. 
+
+I read about CQRS - Command Query Responsibility Segregation
+Write Database and the Read Database
+
+What's the difference between event-driven ingestion and backfilling ? 
+
+I will create a simple embedding table inside the `arxiv_vectors`
+
+I wont think much about the chunking strategy here now, I will just make it work an then improve the quality.
+
+```SQL
+
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE TABLE IF NOT EXISTS embeddings (
+
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    arxiv_id TEXT NOT NULL,
+
+    version INTEGER NOT NULL CHECK (version > 0),
+    chunk_index INTEGER NOT NULL CHECK (chunk_index >= 0),
+    content TEXT NOT NULL,
+    embedding VECTOR(768) NOT NULL,
+    embedded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (arxiv_id, chunk_index)
+
+);
+
+CREATE INDEX IF NOT EXISTS embeddings_embedding_idx ON embeddings USING hnsw (embedding vector_cosine_ops);
+```
+
+System of record and derived index
+
+Our Source of Truth is the Metadata Database 
+
+We must separate the indexing logic from the persistence logic 
+
+Since the  embeddings are a derived representation of the source truth, we will start the embedding phase AFTER the metadata task end. This approach is called: 
+
+**Event-driven ingestion pipeline wit asynchronous processing.** 
+
+we can use an **event queue** (Kafka, SQS, RabbitMQ or the Postgres `LISTEN/NOTIFY`). Or should I simply use a python worker ? 
+
+Due to didactic reasons, I decided to use RabbitMQ to study event queues. 
+
+Or should I use Redis streams?
+
+
+
+
+
 
 
 ---
